@@ -8,12 +8,12 @@
 #define MAX_JSON_STRING_LENGTH 63
 
 // 32位索引位码
-/* |bit31|bit30|bit29|bit28|bit27|bit26|bit25|bit24|bit23|bit22|bit21|bit20|bit19|bit18|bit17|bit16|
- * | Y/N |      值类型      |null                                                                   |
- * |bit15|bit14|bit13|bit12|bit11|bit10|bit9 |bit8 |bit7 |bit6 |bit5 |bit4 |bit3 |bit2 |bit1 |bit0|
- * |null |Length:1~31,信息长度          |  Adddress:0~1023,地址                           |
+/* |bit31|bit30-28|bit27-16|
+ * | Y/N |值类型|null |
+ * |bit15|bit14-10 |bit9-0|
+ * |null |Length:1~31,信息长度 |  Adddress:0~1023,地址                           |
  */
-#define _KJT__INDEX uint32_t
+#define KJT__INDEX uint32_t
 
 //json文本解析
 //状态机
@@ -56,7 +56,7 @@
  *
  */
 typedef struct {
-    _KJT__INDEX Index;
+    KJT__INDEX Index;
     uint32_t IntValue;
     uint8_t* StringValue;
     uint16_t MAX_Length;
@@ -88,7 +88,7 @@ typedef enum KSC_Error{
 typedef struct {
     uint8_t* Json_Address;
     const char* Json_file_name;
-    _KJT__INDEX Json_Index_list[MAX_JSON_INDEX_LENGTH];
+    KJT__INDEX Json_Index_list[MAX_JSON_INDEX_LENGTH];
     uint16_t Json_Address_Length;
     uint8_t Json_mode;
 } K_Json_rule_file;

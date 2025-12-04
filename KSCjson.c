@@ -123,7 +123,7 @@ uint8_t* K_Json_Index_GetString(K_Json_rule_file* kj, const char* Key, uint8_t* 
     // 取出json真实地址
     uint8_t* RAddress = kj->Json_Address;
     // 取出索引数据
-    _KJT__INDEX K_J_Index = kj->Json_Index_list[K_J_Hash];
+    KJT__INDEX K_J_Index = kj->Json_Index_list[K_J_Hash];
     uint8_t KLength = K_J_Index>>10;
     // 获取相对地址
     uint16_t KAddress = K_J_Index&0x03FF;
@@ -146,7 +146,7 @@ uint32_t K_Json_Index_GetInt(K_Json_rule_file* kj, const char* Key){
     // 取出json真实地址
     uint8_t* RAddress = kj->Json_Address;
     // 取出索引数据
-    _KJT__INDEX K_J_Index = kj->Json_Index_list[K_J_Hash];
+    KJT__INDEX K_J_Index = kj->Json_Index_list[K_J_Hash];
     uint16_t KAddress = K_J_Index&0x03FF;
     uint8_t KLength = K_J_Index>>10;
     uint8_t KCursor = 1;
@@ -212,7 +212,7 @@ K_Json_Value_Short* K_Json_Update(K_Json_rule_file* kj, K_Json_Value_Short* kvs,
     // 取出json真实地址
     uint8_t* RAddress = kj->Json_Address;
     // 取出索引数据
-    _KJT__INDEX K_J_Index = kj->Json_Index_list[K_J_Hash];
+    KJT__INDEX K_J_Index = kj->Json_Index_list[K_J_Hash];
     uint16_t KAddress = K_J_Index&0x03FF;
     uint8_t KLength = K_J_Index>>10;
     uint8_t* RKAddress = RAddress+KAddress;
