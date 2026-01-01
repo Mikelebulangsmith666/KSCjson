@@ -7,13 +7,15 @@
 #define MAX_JSON_INDEX_LENGTH 31
 #define MAX_JSON_STRING_LENGTH 63
 
+#define Hash1bitMask 0x001F
+
 // 32位索引位码
-/* |bit31|bit30-28|bit27-16|
- * | Y/N |值类型|null |
- * |bit15|bit14-10 |bit9-0|
- * |null |Length:1~31,信息长度 |  Adddress:0~1023,地址                           |
+/* |bit31|bit30|bit29|bit28|bit27|bit26|bit25|bit24|bit23|bit22|bit21|bit20|bit19|bit18|bit17|bit16|
+ * | Y/N |      值类型      |null                   |新哈希值                                       |
+ * |bit15|bit14|bit13|bit12|bit11|bit10|bit9 |bit8 |bit7 |bit6 |bit5 |bit4 |bit3 |bit2 |bit1 |bit0|
+ * |null |Length:1~31,信息长度          |  Adddress:0~1023,地址                           |
  */
-#define KJT__INDEX uint32_t
+#define _KJT__INDEX uint32_t
 
 //json文本解析
 //状态机
@@ -56,7 +58,7 @@
  *
  */
 typedef struct {
-    KJT__INDEX Index;
+    _KJT__INDEX Index;
     uint32_t IntValue;
     uint8_t* StringValue;
     uint16_t MAX_Length;
@@ -88,7 +90,7 @@ typedef enum KSC_Error{
 typedef struct {
     uint8_t* Json_Address;
     const char* Json_file_name;
-    KJT__INDEX Json_Index_list[MAX_JSON_INDEX_LENGTH];
+    _KJT__INDEX Json_Index_list[MAX_JSON_INDEX_LENGTH];
     uint16_t Json_Address_Length;
     uint8_t Json_mode;
 } K_Json_rule_file;
@@ -96,14 +98,16 @@ typedef struct {
 // 函数声明
 K_Json_rule_file K_Json_Create(uint8_t Mode, uint8_t* Address, uint16_t Address_length);
 uint8_t K_Json_KV_Count(K_Json_rule_file* kj);
-uint32_t K_Json_Hash(const char* str);
+uint32_t K_Json_Hash1(const char* str);
 uint8_t* K_Json_Index_GetString(K_Json_rule_file* kj, const char* Key, uint8_t* output_buffer);
 uint32_t K_Json_Index_GetInt(K_Json_rule_file* kj, const char* Key);
 void K_J_C_BUF(uint8_t* buffer, uint8_t count);
 K_Json_Value_Short K_Json_Create_S(uint8_t* Buffer, uint16_t MAX_Length);
 K_Json_Value_Short* K_Json_Update(K_Json_rule_file* kj, K_Json_Value_Short* kvs, const char* Key);
-uint8_t K_Json_Type_Check(char* Buffer, uint8_t Buffer_Length, uint8_t Type);
+uint8_t K_Json_Type_Check(const char* Buffer, uint8_t Buffer_Length, uint8_t Type);
 KSC_Error K_Json_Write_t(K_Json_rule_file* kj);
+uint32_t K_Json_Hash2(const char* key);
+uint32_t K_Json_Hash3(const char* key);
 
 // // 测试用JSON数据
 // const char* jf2 = "{\

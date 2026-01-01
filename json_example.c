@@ -1,9 +1,9 @@
 #include <stdio.h>
 #include <stdint.h>
-#include "KSCjson.h"
+#include "Work4.h"
 
 // 示例JSON数据
-const char* sample_json = "{\"name\":\"John Smith\",\"age\":35,\"city\":\"New York\",\"isStudent\":false,\"hasDegree\":true,\"spouse\":null,\"height\":5.9,\"weight\":75}";
+const char* sample_json = "{\"name\":\"John Smith\",\"age\":35,\"city\":\"New York\",\"isStudent\":false,\"spouse\":null,\"height\":59,\"weight\":75}";
 
 int main() {
     // 分配内存用于JSON解析
@@ -20,7 +20,7 @@ int main() {
     // 解析JSON
     KSC_Error err = K_Json_Write_t(&json_obj);
     if (err != KSC_OK1) {
-        printf("JSON解析失败，错误代码: %d\n", err);
+        printf("JSON解析失败,错误代码: %d\n", err);
         return -1;
     }
     
@@ -40,7 +40,11 @@ int main() {
     // 获取数字值
     K_Json_Update(&json_obj, &json_value, "age");
     printf("年龄 (整数): %d\n", json_value.IntValue);
-    
+    // uint32_t i1= K_Json_Hash2("weight");
+    // uint32_t i2= K_Json_Hash2("height");
+    // printf("weight,height:%08X??%08X\n",i1,i2);
+    // uint32_t i3= K_Json_Hash1("height");
+    // printf("height:%08X\n",i3);
     K_Json_Update(&json_obj, &json_value, "height");
     printf("身高 (数字): %d\n", json_value.IntValue);
     

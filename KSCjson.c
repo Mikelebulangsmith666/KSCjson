@@ -14,9 +14,7 @@
 
 #include "stdio.h"
 #include <stdint.h>
-#include "KSCjson.h"
-
-//#define _USE_GCC_
+#include "Work4.h"
 
 /**
  * 创建JSON对象
@@ -88,28 +86,70 @@ uint8_t K_Json_KV_Count(K_Json_rule_file* kj){
     return 0;
 } 
 
-// 快速位混合（来自 MurmurHash3）
-static inline uint32_t hash_scramble(uint32_t h) {
-    h ^= h >> 16;
-    h *= 0x85ebca6bU;
-    h ^= h >> 13;
-    h *= 0x7b7d159cU;
-    h ^= h >> 16;
-    return h;
-}
-
 /**
  * 计算字符串哈希值
  * @param str: 输入字符串
  * @return: 哈希值
  */
-uint32_t K_Json_Hash(const char* str){
-    uint32_t h = 5381;
-    while(*str){
-        h = ((h << 5) + h) + *str++;
+// 快速、无乘法、适合 STM32F1 的 32 位字符串哈希
+uint32_t K_Json_Hash1(const char* str) {
+    uint32_t h = 0x9E3779B9U;  // 非零初始值
+    unsigned char c;
+    while ((c = (unsigned char)*str++) != 0) {
+        h += c;                // 单周期加法
+        h ^= (h << 11);
+        h ^= (h >> 17);
+        h ^= (h << 7);
     }
-    return hash_scramble(h);
+    return h;
 }
+
+//K_Json_Hash_ROR
+uint32_t K_Json_Hash3(const char* key) {
+    uint32_t hash = 0x9e3779b1U;
+    unsigned char c;
+    while ((c = (unsigned char)*key++) != 0) {
+        hash ^= c;
+        hash = (hash >> 13) | (hash << 19);  // ROR by 13 (32-bit)
+        hash += 0x6b5d8f1aU;
+    }
+    return hash;
+}
+//Jenkins Hash
+uint32_t K_Json_Hash2(const char *key) {
+    uint32_t hash = 0;
+    unsigned char c;
+    while ((c=(unsigned char)*key++)!=0) {
+        hash += (uint8_t)c;
+        hash += hash << 10;
+        hash ^= hash >> 6;
+    }
+    hash += hash << 3;
+    hash ^= hash >> 11;
+    hash += hash << 15;
+    return hash;
+}
+
+//匹配键值
+_KJT__INDEX K_Json_Getvalue(K_Json_rule_file* kj,const char* Kstring){
+    //取出桶的索引值
+    uint8_t Keylocation = K_Json_Hash1(Kstring)&Hash1bitMask;
+    for(uint8_t i =Keylocation;i<MAX_JSON_INDEX_LENGTH;i++){
+        uint32_t KeyValue = kj->Json_Index_list[i];
+        //printf("键值:%08X\n",KeyValue);
+        if(KeyValue>>31){
+            if((K_Json_Hash2(Kstring)&0x00FF)==((KeyValue>>16)&0x00FF)){
+                //printf("匹配桶%d成功:%s:%08X\n",i,Kstring,KeyValue);
+                return KeyValue;
+            }else{
+                //printf("匹配桶%d但失败了:%02X!=%02X\n",i,K_Json_Hash2(Kstring)&0x00FF,(KeyValue>>16)&0x00FF);
+                continue;
+            }
+        }printf("没有匹配到键值:%08X\n",KeyValue);
+        return 0;//找不到
+    }return 0;//防止溢出
+}
+
 
 /**
  * 根据键名获取对应的字符串值
@@ -119,12 +159,13 @@ uint32_t K_Json_Hash(const char* str){
  * @return: 字符串值
  */
 uint8_t* K_Json_Index_GetString(K_Json_rule_file* kj, const char* Key, uint8_t* output_buffer){ 
-    uint32_t K_J_Hash = K_Json_Hash(Key)&0x001F;
+    uint32_t K_J_Hash = K_Json_Hash1(Key)&Hash1bitMask;
     // 取出json真实地址
     uint8_t* RAddress = kj->Json_Address;
     // 取出索引数据
-    KJT__INDEX K_J_Index = kj->Json_Index_list[K_J_Hash];
-    uint8_t KLength = K_J_Index>>10;
+    _KJT__INDEX K_J_Index = K_Json_Getvalue(kj,Key);
+    uint8_t KLength = (K_J_Index>>10)&Hash1bitMask;
+    //printf("Length:%d",KLength);
     // 获取相对地址
     uint16_t KAddress = K_J_Index&0x03FF;
     for(uint8_t i = 0; i < KLength; i++){
@@ -141,14 +182,14 @@ uint8_t* K_Json_Index_GetString(K_Json_rule_file* kj, const char* Key, uint8_t* 
  * @return: 整数值
  */
 uint32_t K_Json_Index_GetInt(K_Json_rule_file* kj, const char* Key){ 
-    uint32_t K_J_Hash = K_Json_Hash(Key)&0x001F;
+    uint32_t K_J_Hash = K_Json_Hash1(Key)&Hash1bitMask;
     uint32_t Fnum = 0;
     // 取出json真实地址
     uint8_t* RAddress = kj->Json_Address;
     // 取出索引数据
-    KJT__INDEX K_J_Index = kj->Json_Index_list[K_J_Hash];
+    _KJT__INDEX K_J_Index = K_Json_Getvalue(kj,Key);
     uint16_t KAddress = K_J_Index&0x03FF;
-    uint8_t KLength = K_J_Index>>10;
+    uint8_t KLength = (K_J_Index>>10)&Hash1bitMask;
     uint8_t KCursor = 1;
     uint8_t* RKAddress = RAddress+KAddress;
     
@@ -199,6 +240,15 @@ K_Json_Value_Short K_Json_Create_S(uint8_t* Buffer, uint16_t MAX_Length){
     return (K_Json_Value_Short){0, 0, Buffer, MAX_Length, 0, 0};
 }
 
+//清空值结构体
+K_Json_Value_Short K_Json_Clear_S(K_Json_Value_Short* kvs){
+    kvs->Index = 0;
+    kvs->IntValue = 0;
+    kvs->Length = 0;
+    kvs->Type = 0;
+    return *kvs;
+}
+
 /**
  * 更新值结构体
  * @param kj: JSON对象指针
@@ -208,11 +258,12 @@ K_Json_Value_Short K_Json_Create_S(uint8_t* Buffer, uint16_t MAX_Length){
  */
 K_Json_Value_Short* K_Json_Update(K_Json_rule_file* kj, K_Json_Value_Short* kvs, const char* Key){
     K_J_C_BUF(kvs->StringValue, kvs->MAX_Length);
-    uint32_t K_J_Hash = K_Json_Hash(Key)&0x001F;
+    K_Json_Clear_S(kvs);
+    uint32_t K_J_Hash = K_Json_Hash1(Key)&Hash1bitMask;
     // 取出json真实地址
     uint8_t* RAddress = kj->Json_Address;
     // 取出索引数据
-    KJT__INDEX K_J_Index = kj->Json_Index_list[K_J_Hash];
+    _KJT__INDEX K_J_Index = K_Json_Getvalue(kj,Key);
     uint16_t KAddress = K_J_Index&0x03FF;
     uint8_t KLength = K_J_Index>>10;
     uint8_t* RKAddress = RAddress+KAddress;
@@ -253,7 +304,7 @@ K_Json_Value_Short* K_Json_Update(K_Json_rule_file* kj, K_Json_Value_Short* kvs,
  * @param Type: 待验证类型
  * @return: 0: 符合要求; 1: 不符合要求
  */
-uint8_t K_Json_Type_Check(char* Buffer, uint8_t Buffer_Length, uint8_t Type){ 
+uint8_t K_Json_Type_Check(const char* Buffer, uint8_t Buffer_Length, uint8_t Type){ 
     switch(Type&KJT__VALUE_TYPE){
         case KJT__VALUE_ARRAY:  // 暂不处理
         case KJT__VALUE_ELE:    // 暂不处理
@@ -289,6 +340,31 @@ uint8_t K_Json_Type_Check(char* Buffer, uint8_t Buffer_Length, uint8_t Type){
             return 1;
     }
 }
+//赋值桶值
+uint8_t K_Json_updatevalue(K_Json_rule_file* kj,_KJT__INDEX Value,const char* Kstring){
+    //取出桶的索引值
+    uint8_t Keylocation = K_Json_Hash1(Kstring)&Hash1bitMask;
+    //printf("哈希桶值为%02X___",Keylocation);
+    for(uint8_t i =Keylocation;i<MAX_JSON_INDEX_LENGTH;i++){
+        uint32_t KeyValue = kj->Json_Index_list[i];
+        if(KeyValue>>31){
+            if((KeyValue>>16)&0xFF==K_Json_Hash2(Kstring)&0xFF){
+                //同个键，直接覆盖
+                kj->Json_Index_list[i] = (1<<31)|((K_Json_Hash2(Kstring)&0xFF)<<16)|Value;
+                return 0;
+            }
+            continue;//否则，跳过已使用的桶
+        }else{
+            //直接赋值空桶
+            kj->Json_Index_list[i] = (1<<31)|((K_Json_Hash2(Kstring)&0xFF)<<16)|Value;
+            //printf("%s已写入新桶%d:%08X\n",Kstring,i,(1<<31)|((K_Json_Hash2(Kstring)&0xFF)<<16)|Value);
+            return 0;
+        }
+        printf("找不到空桶\n");
+        return 1;//找不到
+    }return 2;//防止溢出
+}
+
 
 /* 写入详细方法:
  * 0.首先,json文本会出现无用的:空格(,转义字符)，需要将无用的空格和转义字符去除(0x20,0x92)
@@ -428,8 +504,9 @@ KSC_Error K_Json_Write_t(K_Json_rule_file* kj){
                                     if(K_Json_Type_Check(VString, VCount, K_J_State)){
                                         return KSC_ERR_UNFAIRTYPE;
                                     }else{
-                                        uint8_t Temp_index = K_Json_Hash(KString)&0x1F;
-                                        kj->Json_Index_list[Temp_index]=((VAL_GET_TYPE(K_J_State)<<28)|(VCount<<10)|VAddress);
+                                        //uint8_t Temp_index = K_Json_Hash1(KString)&0x1F;
+                                        K_Json_updatevalue(kj,((VAL_GET_TYPE(K_J_State)<<28)|(VCount<<10)|VAddress),KString);
+                                        //kj->Json_Index_list[Temp_index]=((VAL_GET_TYPE(K_J_State)<<28)|(VCount<<10)|VAddress);
                                     }
                                     break;
                                 default:
@@ -453,8 +530,9 @@ KSC_Error K_Json_Write_t(K_Json_rule_file* kj){
                                     if(K_Json_Type_Check(VString, VCount, K_J_State)){
                                         return KSC_ERR_UNFAIRTYPE;
                                     }else{
-                                        uint8_t Temp_index = K_Json_Hash(KString)&0x1F;
-                                        kj->Json_Index_list[Temp_index]=((VAL_GET_TYPE(K_J_State)<<28)|(VCount<<10)|VAddress);
+                                        //uint8_t Temp_index = K_Json_Hash1(KString)&0x1F;
+                                        //kj->Json_Index_list[Temp_index]=((VAL_GET_TYPE(K_J_State)<<28)|(VCount<<10)|VAddress);
+                                        K_Json_updatevalue(kj,((VAL_GET_TYPE(K_J_State)<<28)|(VCount<<10)|VAddress),KString);
                                     }
                                     break;
                                 default:
